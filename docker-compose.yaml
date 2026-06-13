@@ -1,0 +1,104 @@
+services:
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: myapp-dev
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+    
+    # ✅ THIS IS CRITICAL - Must be correct
+    environment:
+      DATABASE_URL: postgresql://appuser:apppass@db:5432/postgres
+      REDIS_URL: redis://redis:6379
+      DEBUG: "True"
+      ENVIRONMENT: development
+    
+    volumes:
+      - .:/app
+      - /app/__pycache__
+    networks:
+      - app-network
+    stdin_open: true
+    tty: true
+
+  # ✅ This service creates the database
+  db:
+    image: postgres:13-alpine
+    container_name: myapp-db-dev
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    
+    # ✅ These must match DATABASE_URL above
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppass
+      POSTGRES_DB: postgres
+    
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appuser -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: myapp-redis-dev
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: myapp-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - app-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: myapp-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_USER: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:

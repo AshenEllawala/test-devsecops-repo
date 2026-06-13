@@ -1,0 +1,8 @@
+{
+  "metadata": {
+    "annotations": {
+      "argocd-image-updater.argoproj.io/image-list": "myapp=myappregistry54812.azurecr.io/myapp",
+      "argocd-image-updater.argoproj.io/myapp.update-strategy": "newest-build"
+    }
+  }
+}
